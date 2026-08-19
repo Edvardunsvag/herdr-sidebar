@@ -4,10 +4,11 @@ A calm status board for a narrow right-hand [Herdr](https://github.com/) pane.
 
 It answers one question at a glance: **what is waiting for you.**
 
-The board reads two sources and never writes anything:
+The board reads three sources and never writes anything:
 
 - your open pull requests and the reviews requested of you, from GitHub
 - a fleet snapshot, when the directory it runs in belongs to a firstmate home
+- whether the Mac is currently being held awake, if something is holding it
 
 It polls GitHub at most once every 90 seconds and caches in between, so it stays
 cheap to leave running all day.
@@ -20,6 +21,12 @@ cheap to leave running all day.
 
 The fleet half is optional. Without it the board simply shows the pull-request
 half.
+
+The sleep hold is optional too. It is read from the state a separate `wake`
+command leaves in `${XDG_CACHE_HOME:-~/.cache}/wake` — a pid and a deadline —
+and it counts only while that pid is still a live `caffeinate`, so a recycled
+pid or a leftover file never reads as a hold. Nothing installs or requires
+`wake`; without it the board shows nothing for it and carries on.
 
 ## Install
 
@@ -78,6 +85,13 @@ All optional, all environment variables:
 | `FM_PANEL_STALE_DAYS` | `7` | days before an untouched PR counts as stuck |
 | `FM_PANEL_MERGED_DAYS` | `7` | how far back "merged recently" looks |
 | `FM_PANEL_LABEL` | `fm-board` | the pane label the shell guard looks for |
+
+## When the Mac is held awake
+
+A machine held awake is easy to forget, because nothing on screen says so. When
+a hold is on, the board says it in one line at the top, with how much is left or
+that there is no limit. When there is no hold the board says nothing at all —
+no header, no "off" row. A hold that is off is not waiting for anything.
 
 ## How it decides what is waiting for you
 

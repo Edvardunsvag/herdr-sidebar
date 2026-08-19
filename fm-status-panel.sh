@@ -2,9 +2,10 @@
 # Calm status board for a narrow right-hand Herdr pane.
 #
 # Answers one question at a glance: what is waiting for you.
-# Reads two sources and never writes anything:
+# Reads three sources and never writes anything:
 #   - firstmate's own fleet snapshot (bin/fm-fleet-snapshot.sh)
 #   - GitHub: your open pull requests and reviews requested of you
+#   - the wake hold, if one is on: ${XDG_CACHE_HOME:-~/.cache}/wake
 #
 #   ~/.local/bin/fm-panel.sh   (splits the pane and starts this)
 #
@@ -268,6 +269,52 @@ enrich_behind() {
 # short repo label: last path segment of owner/name
 repo_short() { printf '%s' "${1##*/}"; }
 
+# --- is the machine being held awake? ---------------------------------------
+# A third source, read the same way as the other two: read-only, and silent
+# about everything that can go wrong with it. `wake` is a separate little
+# command that holds off idle sleep with caffeinate and leaves its state in
+# two files. It is not a dependency of this board - the common case is that
+# neither file exists, and that case has to cost nothing and say nothing.
+WAKE_DIR=${XDG_CACHE_HOME:-$HOME/.cache}/wake
+
+# Seconds left on the hold, the word "forever", or nothing at all.
+#
+# Nothing is the answer for every kind of doubt: no files, unreadable files,
+# a pid that is not a number, an expired deadline. The pid check is the one
+# that matters - a pid alone proves nothing once the process is gone and the
+# number has been handed to something else, so the command line has to still
+# be caffeinate. A recycled pid must never read as an active hold; a board
+# that says the Mac is awake when it is not is worse than one that says
+# nothing, because the whole point of the line is that somebody acts on it.
+wake_left() {
+  local pid deadline left
+  [ -r "$WAKE_DIR/pid" ] && [ -r "$WAKE_DIR/until" ] || return 0
+  pid=$(cat "$WAKE_DIR/pid" 2>/dev/null) || return 0
+  case $pid in ''|*[!0-9]*) return 0 ;; esac
+  ps -p "$pid" -o command= 2>/dev/null | grep -q caffeinate || return 0
+  deadline=$(cat "$WAKE_DIR/until" 2>/dev/null) || return 0
+  [ "$deadline" = forever ] && { printf 'forever'; return 0; }
+  case $deadline in ''|*[!0-9]*) return 0 ;; esac
+  left=$(( deadline - $(date +%s) ))
+  [ "$left" -gt 0 ] && printf '%s' "$left"
+  return 0
+}
+
+# 7080 -> "1t 58m", 300 -> "5m", 20 -> "under 1m". The last minute is rounded
+# up rather than counted down in seconds: nobody acts on the difference, and a
+# ticking second counter is the opposite of what this board is.
+wake_human() {
+  local s=$1
+  if [ "$s" -ge 3600 ]; then
+    local h=$(( s / 3600 )) m=$(( (s % 3600) / 60 ))
+    if [ "$m" -gt 0 ]; then printf '%dt %dm' "$h" "$m"; else printf '%dt' "$h"; fi
+  elif [ "$s" -ge 60 ]; then
+    printf '%dm' $(( s / 60 ))
+  else
+    printf 'under 1m'
+  fi
+}
+
 # Who has spoken, and who spoke last.
 #
 # The question the board used to ask was "who was asked to review", which a
@@ -394,6 +441,17 @@ render() {
     head_line="uten prosjekt · sett FM_PANEL_REPO"
   fi
   printf '%s%s%s\n' "$D" "$(fit "$head_line" "$((w - 1))")" "$R"
+
+  # ---- the machine is being held awake ------------------------------------
+  # Two file reads and one ps, on the local cadence. It deliberately never
+  # touches the GitHub cache or its 90-second poll.
+  local awake=() wake_state
+  wake_state=$(wake_left)
+  if [ "$wake_state" = forever ]; then
+    awake+=("holdes våken · uten grense")
+  elif [ -n "$wake_state" ]; then
+    awake+=("holdes våken · $(wake_human "$wake_state") igjen")
+  fi
 
   # ---- what is waiting for you -------------------------------------------
   # Both lists are declared here because the review-request pass below can
@@ -770,6 +828,14 @@ render() {
     blk=$(section "$@")
     if [ "$#" -gt 5 ]; then full="$full$blk"$'\n'; else empty="$empty$blk"$'\n'; fi
   }
+  # The hold is emitted only when there IS one - never as an empty header and
+  # never as an "off" row. A hold that is off is not waiting for anything, and
+  # a permanent line saying so would be one more thing to read past. It goes
+  # first because it is the one item here that is invisible everywhere else:
+  # the rest of the board is about work you would find anyway.
+  if [ "${#awake[@]}" -gt 0 ]; then
+    emit_section "VÅKEN" "$YEL" "maskinen sover ikke av seg selv" "○" "$inner" "${awake[@]}"
+  fi
   emit_section "VENTER PÅ DEG" "$RED" "står fast, eller bare du kan svare" "●" "$inner" ${waiting[@]+"${waiting[@]}"}
   emit_section "UNDER ARBEID" "$YEL" "noen jobber med det nå" "○" "$inner" ${working[@]+"${working[@]}"}
   # The explanation changed with the section: it now also holds approved work
