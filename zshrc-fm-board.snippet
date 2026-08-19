@@ -1,0 +1,15 @@
+# Status board: take over any Herdr pane labelled "fm-board".
+# Herdr restores a pane's split, cwd and label across a restart but not the
+# command that was running in it, and it has no per-pane startup command. A
+# restored pane IS a login shell and does read this file, so the pane's own
+# label is what brings the board back.
+# Deliberately not `exec`: if the board fails to start, exec would take the
+# whole pane down with it. Without it you keep a usable shell.
+if [[ -n "${HERDR_ENV:-}" ]] && [[ -o interactive ]]; then
+  __fm_pane_label=$(herdr pane current --current 2>/dev/null | jq -r '.result.pane.label // empty' 2>/dev/null)
+  if [[ "$__fm_pane_label" == "fm-board" ]]; then
+    unset __fm_pane_label
+    "$HOME/.local/bin/fm-status-panel.sh"
+  fi
+  unset __fm_pane_label
+fi
