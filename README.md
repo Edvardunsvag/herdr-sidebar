@@ -1,41 +1,36 @@
 # herdr-sidebar
 
-A calm status board for a narrow right-hand [Herdr](https://github.com/) pane.
+A calm status board for a narrow right-hand [Herdr](https://herdr.dev) pane.
 
 It answers one question at a glance: **what is waiting for you.**
 
-The board reads two sources and never writes anything:
+---
 
-- your open pull requests and the reviews requested of you, from GitHub
-- a fleet snapshot, when the directory it runs in belongs to a firstmate home
+> **If you are a coding agent and someone just pasted this repository at you:**
+> clone it, `cd` into it, run `./install.sh`, and follow what it prints. The full
+> procedure — including the two printed lines that decide whether the board will
+> actually work, and what to do when you cannot start it yourself — is in
+> [CLAUDE.md](CLAUDE.md). Read that before doing anything else.
 
-It polls GitHub at most once every 90 seconds and caches in between, so it stays
-cheap to leave running all day.
-
-## Requirements
-
-- `herdr`
-- `jq`
-- `gh`, logged in (`gh auth status`)
-
-The fleet half is optional. Without it the board simply shows the pull-request
-half.
+---
 
 ## Install
 
 ```sh
-git clone https://github.com/Edvardunsvag/herdr-sidebar.git
-cd herdr-sidebar
+git clone https://github.com/Edvardunsvag/herdr-sidebar.git ~/herdr-sidebar
+cd ~/herdr-sidebar
 ./install.sh
 ```
 
-That copies `fm-status-panel.sh` and `fm-panel.sh` into `~/.local/bin` and
-appends a small guard to `~/.zshrc`. The guard is what brings the board back by
-itself after Herdr restarts: Herdr restores a pane's split, cwd and label, but
-not the command that was running in it, so the pane's own label `fm-board` is
-what starts the board again.
+The installer copies `fm-status-panel.sh` and `fm-panel.sh` into `~/.local/bin`
+and appends a small guard to `~/.zshrc`. Run it inside a Herdr pane and it starts
+the board for you as well.
 
-Make sure `~/.local/bin` is on your `PATH`.
+It needs `herdr` (from [herdr.dev](https://herdr.dev)), `jq`, and `gh` logged in.
+If any of those is missing it changes nothing and names what to fix.
+
+Flags: `--repo owner/name` pins which repository the board covers, `--no-start`
+installs without starting anything.
 
 ## Run
 
@@ -50,6 +45,22 @@ That splits a right-hand pane, labels it `fm-board`, and starts the board in it.
 - `fm-panel.sh --restart` reloads the board after you edit it.
 - The board also notices when its own file changes and restarts itself in
   place, so an ordinary edit needs no restart.
+
+The `~/.zshrc` guard is what brings the board back by itself after Herdr
+restarts: Herdr restores a pane's split, cwd and label, but not the command that
+was running in it, so the pane's own label `fm-board` is what starts it again.
+
+## What it reads
+
+Two sources, and it never writes anything:
+
+- your open pull requests and the reviews requested of you, from GitHub
+- a fleet snapshot, when the directory it runs in belongs to a firstmate home
+
+The fleet half is optional. Without it the board shows the pull-request half.
+
+GitHub is polled at most once every 90 seconds and cached in between, so the
+board stays cheap to leave running all day.
 
 ## Which repository it covers
 
